@@ -1,0 +1,5 @@
+# Real financial data never belongs in this repository.
+balances.csv
+commitments.csv
+*.private.csv
+projection.csv

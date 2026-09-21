@@ -6,156 +6,135 @@
 <title>Guinness Beef Stew</title>
 <style>
   :root {
-    --paper: #f4efe2;
-    --ink: #1c1c1c;
-    --rule: #4a9a5e;
-    --shade: #e7e2d6;
+    --paper:  #f3efe3;
+    --panel:  #eae8e1;
+    --rule:   #5aa06b;
+    --ink:    #23231f;
   }
   * { box-sizing: border-box; }
+  html, body { background: var(--paper); }
   body {
     margin: 0;
-    padding: 24px 16px;
-    background: #2b2b2b;
-    font-family: "Trebuchet MS", "Segoe UI", Tahoma, sans-serif;
+    padding: 20px 16px;
+    font-family: "Trebuchet MS", "Gill Sans", "Gill Sans MT", Calibri, sans-serif;
     color: var(--ink);
+    -webkit-font-smoothing: antialiased;
   }
   .card {
-    max-width: 1100px;
+    max-width: 1080px;
     margin: 0 auto;
     background: var(--paper);
-    padding: 14px 16px 16px;
-    box-shadow: 0 8px 28px rgba(0,0,0,.45);
+    border: 1px solid var(--rule);
+    padding: 6px;
   }
   h1 {
-    font-size: 20px;
-    margin: 0 0 8px;
+    margin: 2px 4px 6px;
+    font-size: 19px;
     font-weight: 700;
-    letter-spacing: .2px;
+    letter-spacing: .1px;
   }
   h1 span { font-weight: 400; font-size: 16px; }
+  .grid { overflow-x: auto; }
   table {
     width: 100%;
     border-collapse: collapse;
-    table-layout: fixed;
     font-size: 14px;
+    line-height: 1.3;
   }
   td {
     border: 1px solid var(--rule);
-    padding: 5px 8px;
-    vertical-align: top;
+    padding: 4px 9px;
+    vertical-align: middle;
+    background: var(--panel);
+    white-space: nowrap;
   }
   td.ing {
-    width: 40%;
-    white-space: normal;
+    background: var(--paper);
+    width: 100%;
   }
-  td.step {
-    background: var(--shade);
-    font-variant: normal;
-  }
-  td.empty { background: var(--shade); }
-  .note {
-    margin: 10px 2px 0;
-    font-size: 12px;
-    line-height: 1.5;
-    opacity: .75;
-  }
-  @media (max-width: 720px) {
-    body { padding: 12px 8px; }
+  @media (max-width: 760px) {
+    body { padding: 10px 6px; }
     table { font-size: 11px; }
-    td { padding: 3px 4px; }
+    td { padding: 3px 5px; }
   }
   @media print {
-    body { background: #fff; padding: 0; }
-    .card { box-shadow: none; max-width: none; }
+    body { padding: 0; }
+    .card { max-width: none; border: none; }
   }
 </style>
 </head>
 <body>
 <div class="card">
   <h1>Guinness Beef Stew <span>(serves 6)</span></h1>
+  <div class="grid">
   <table>
-    <colgroup>
-      <col style="width:38%"><col style="width:9%"><col style="width:11%"><col style="width:11%">
-      <col style="width:7%"><col style="width:8%"><col style="width:9%"><col style="width:4%"><col style="width:6%">
-    </colgroup>
     <tbody>
-      <!-- r1 -->
       <tr>
         <td class="ing">4 oz. (110 g) bacon, diced</td>
-        <td class="step" colspan="2">render until crisp</td>
-        <td class="step" rowspan="5">remove; reserve</td>
-        <td class="step" rowspan="16">combine</td>
-        <td class="step" rowspan="16">simmer 2 hrs., covered</td>
-        <td class="step" rowspan="17">simmer 30 min. or until potatoes are tender</td>
-        <td class="step" rowspan="18">season</td>
-        <td class="step" rowspan="19">stir through &amp; serve</td>
+        <td colspan="2">render until crisp</td>
+        <td rowspan="5">reserve</td>
+        <td rowspan="16">combine</td>
+        <td rowspan="16">simmer 2 hrs.</td>
+        <td rowspan="17">simmer 30 min. or until tender</td>
+        <td rowspan="18">season</td>
+        <td rowspan="19">serve</td>
       </tr>
-      <!-- r2 -->
       <tr>
         <td class="ing">2 Tbs. (30 mL) olive oil</td>
-        <td class="empty"></td>
-        <td class="step" rowspan="4">sear in batches until browned</td>
+        <td></td>
+        <td rowspan="4">sear until browned</td>
       </tr>
-      <!-- r3 -->
       <tr>
-        <td class="ing">3 lb. (1.4 kg) beef chuck, in 1&frac12; in. cubes</td>
-        <td class="step" rowspan="3">toss to coat</td>
+        <td class="ing">3 lb. (1.4 kg) beef chuck, cubed</td>
+        <td rowspan="3">toss to coat</td>
       </tr>
       <tr><td class="ing">salt &amp; pepper</td></tr>
       <tr><td class="ing">1/4 cup (30 g) all-purpose flour</td></tr>
-      <!-- r6 -->
       <tr>
         <td class="ing">2 medium onions</td>
-        <td class="step" rowspan="3">chop</td>
-        <td class="step" rowspan="3">saut&eacute; until soft</td>
-        <td class="step" rowspan="6">scrape up the browned bits</td>
+        <td rowspan="3">chop</td>
+        <td rowspan="3">saut&eacute; until soft</td>
+        <td rowspan="6">deglaze</td>
       </tr>
       <tr><td class="ing">3 carrots</td></tr>
       <tr><td class="ing">3 celery ribs</td></tr>
-      <!-- r9 -->
       <tr>
         <td class="ing">4 garlic cloves</td>
-        <td class="step" colspan="2" rowspan="2">stir in, cook 2 min.</td>
+        <td colspan="2" rowspan="2">stir in, cook 2 min.</td>
       </tr>
       <tr><td class="ing">2 Tbs. (30 g) tomato paste</td></tr>
-      <!-- r11 -->
       <tr>
         <td class="ing">14.9 oz. (440 mL) Guinness Draught</td>
-        <td class="step" colspan="2">pour in</td>
+        <td colspan="2">pour in</td>
       </tr>
-      <!-- r12 -->
       <tr>
         <td class="ing">2 cups (475 mL) beef stock</td>
-        <td class="empty" colspan="3" rowspan="5"></td>
+        <td colspan="3" rowspan="5"></td>
       </tr>
       <tr><td class="ing">1 Tbs. (15 mL) Worcestershire sauce</td></tr>
       <tr><td class="ing">1 Tbs. (12 g) brown sugar</td></tr>
       <tr><td class="ing">2 bay leaves</td></tr>
       <tr><td class="ing">4 thyme sprigs</td></tr>
-      <!-- r17 -->
       <tr>
         <td class="ing">1&frac12; lb. (700 g) waxy potatoes</td>
-        <td class="step">cut in chunks</td>
-        <td class="empty" colspan="4"></td>
+        <td>cut in chunks</td>
+        <td colspan="4"></td>
       </tr>
-      <!-- r18 -->
       <tr>
         <td class="ing">salt &amp; pepper</td>
-        <td class="empty" colspan="6"></td>
+        <td colspan="6"></td>
       </tr>
-      <!-- r19 -->
       <tr>
-        <td class="ing">2 Tbs. (8 g) flat-leaf parsley, chopped</td>
-        <td class="empty" colspan="7"></td>
+        <td class="ing">2 Tbs. (8 g) parsley</td>
+        <td colspan="7"></td>
       </tr>
-      <!-- r20 -->
       <tr>
         <td class="ing">1 pint (475 mL) Guinness</td>
-        <td class="step" colspan="8">drink while the stew simmers</td>
+        <td colspan="8">drink while the stew simmers</td>
       </tr>
     </tbody>
   </table>
-  <p class="note">Dutch oven, 325&deg;F (165&deg;C) oven or low stovetop heat &mdash; either works for the long simmer. Best made a day ahead.</p>
+  </div>
 </div>
 </body>
 </html>

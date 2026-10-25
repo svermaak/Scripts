@@ -1,95 +1,84 @@
-using System.Net;
-using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
-
 namespace FileTransfer;
 
 internal static class Receiver
 {
+    private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
+    // After saying Done, keep listening briefly in case the sender missed it and asks again.
+    private static readonly TimeSpan LingerTimeout = TimeSpan.FromSeconds(6);
+
     public static async Task<string> ReceiveAsync(Func<FileOffer, string?> chooseSavePath, IProgress<string> status, IProgress<int> progress, CancellationToken ct)
     {
-        var listener = new TcpListener(IPAddress.Any, Protocol.Port);
-        listener.Start();
-        TcpClient client;
-        try
+        using var link = new AudioLink();
+        status.Report("Listening for a sender...\nPoint this microphone at the other computer's speaker.");
+
+        var senderName = "the sender";
+        FileOffer? offer = null;
+        string? savePath = null;
+        using var received = new MemoryStream();
+        ushort nextSeq = 0;
+
+        while (true)
         {
-            var addresses = string.Join(", ", Protocol.LocalAddresses());
-            status.Report($"Waiting for a sender...\nThis computer: {Environment.MachineName} ({addresses}), port {Protocol.Port}");
-            client = await listener.AcceptTcpClientAsync(ct);
-        }
-        finally
-        {
-            // One transfer per click: stop listening as soon as a sender connects.
-            listener.Stop();
-        }
+            var frame = offer is null
+                ? await link.ReceiveAsync(ct)
+                : await link.ReceiveAsync(IdleTimeout, ct) ?? throw new ProtocolException($"{senderName} went quiet; the transfer was abandoned.");
 
-        using (client) return await HandleAsync(client, chooseSavePath, status, progress, ct);
-    }
-
-    private static async Task<string> HandleAsync(TcpClient client, Func<FileOffer, string?> chooseSavePath, IProgress<string> status, IProgress<int> progress, CancellationToken ct)
-    {
-        using var abort = ct.Register(client.Close);
-        client.ReceiveTimeout = Protocol.HandshakeTimeoutMs;
-
-        var stream = client.GetStream();
-        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
-
-        status.Report("Handshaking...");
-        Protocol.Expect(reader, MessageType.Hello);
-        var magic = reader.ReadString();
-        var version = reader.ReadInt32();
-        if (magic != Protocol.Magic || version != Protocol.Version)
-        {
-            Protocol.Write(writer, MessageType.Reject, $"Incompatible app version (receiver speaks version {Protocol.Version}).");
-            throw new ProtocolException("The sender is not a compatible version of this app.");
-        }
-        var senderName = reader.ReadString();
-        Protocol.Write(writer, MessageType.HelloAck, Environment.MachineName);
-
-        Protocol.Expect(reader, MessageType.Offer);
-        var offer = ReadOffer(reader, senderName);
-
-        var savePath = chooseSavePath(offer);
-        if (savePath is null)
-        {
-            Protocol.Write(writer, MessageType.Reject, $"{Environment.MachineName} declined the file.");
-            return $"Declined {offer.FileName} from {senderName}.";
-        }
-        Protocol.Write(writer, MessageType.Accept);
-
-        status.Report($"Receiving {offer.FileName} from {senderName}...");
-        var partPath = savePath + ".part";
-        try
-        {
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            await using (var output = File.Create(partPath)) await Protocol.CopyAsync(stream, output, offer.Size, progress, hash, ct);
-
-            if (!hash.GetHashAndReset().AsSpan().SequenceEqual(offer.Sha256))
+            switch (frame.Type)
             {
-                Protocol.Write(writer, MessageType.Failed, "Checksum mismatch: the file was corrupted in transit.");
-                throw new ProtocolException("Checksum mismatch: the received file was discarded.");
+                case FrameType.Hello when offer is null:
+                    if (frame.Seq != Protocol.Version)
+                    {
+                        await link.SendAsync(Frame.WithText(FrameType.Reject, $"Receiver speaks protocol version {Protocol.Version}."), ct);
+                        throw new ProtocolException("The sender is running an incompatible version of this app.");
+                    }
+                    senderName = frame.Text;
+                    await link.SendAsync(Frame.WithText(FrameType.HelloAck, Environment.MachineName, Protocol.Version), ct);
+                    status.Report($"Handshake done with {senderName}. Waiting for the file offer...");
+                    break;
+
+                case FrameType.Offer when offer is null:
+                    offer = Protocol.ReadOffer(frame, senderName);
+                    savePath = chooseSavePath(offer);
+                    // The sender kept repeating the offer while the dialog was open; those repeats are answered now.
+                    link.DiscardPending();
+                    if (savePath is null)
+                    {
+                        await link.SendAsync(Frame.Control(FrameType.Reject), ct);
+                        return $"Declined {offer.FileName} from {senderName}.";
+                    }
+                    await link.SendAsync(Frame.Control(FrameType.Accept), ct);
+                    status.Report($"Receiving {offer.FileName} from {senderName}...");
+                    break;
+
+                case FrameType.Offer:
+                    // Our Accept was not heard; say it again.
+                    await link.SendAsync(Frame.Control(FrameType.Accept), ct);
+                    break;
+
+                case FrameType.Data when offer is not null:
+                    if (frame.Seq == nextSeq)
+                    {
+                        received.Write(frame.Payload);
+                        nextSeq++;
+                        progress.Report(offer.Size == 0 ? 100 : (int)(received.Length * 100 / offer.Size));
+                        status.Report($"Receiving {offer.FileName} from {senderName}: {received.Length:N0} of {offer.Size:N0} bytes...");
+                    }
+                    // Acknowledge repeats too: the sender resends when it misses our Ack.
+                    if (frame.Seq < nextSeq) await link.SendAsync(Frame.Control(FrameType.Ack, frame.Seq), ct);
+                    break;
+
+                case FrameType.End when offer is not null && savePath is not null:
+                    var data = received.ToArray();
+                    if (data.Length != offer.Size || Checksums.Crc32(data) != offer.Crc32)
+                    {
+                        await link.SendAsync(Frame.WithText(FrameType.Failed, "Checksum mismatch: file discarded."), ct);
+                        throw new ProtocolException("Checksum mismatch: the received file was discarded.");
+                    }
+                    await File.WriteAllBytesAsync(savePath, data, ct);
+                    await link.SendAsync(Frame.Control(FrameType.Done), ct);
+                    while (await link.ReceiveAsync(LingerTimeout, ct) is { Type: FrameType.End }) await link.SendAsync(Frame.Control(FrameType.Done), ct);
+                    return $"Saved {offer.FileName} from {senderName} to {savePath}; checksum verified.";
             }
-            File.Move(partPath, savePath, overwrite: true);
         }
-        finally
-        {
-            // Never leave a half-written file behind if anything above failed.
-            if (File.Exists(partPath)) File.Delete(partPath);
-        }
-
-        Protocol.Write(writer, MessageType.Complete);
-        return $"Saved {offer.FileName} from {senderName} to {savePath}; checksum verified.";
-    }
-
-    private static FileOffer ReadOffer(BinaryReader reader, string senderName)
-    {
-        // Strip any directory parts so a sender can't suggest a path outside the chosen folder.
-        var name = Path.GetFileName(reader.ReadString());
-        var size = reader.ReadInt64();
-        var sha256 = reader.ReadBytes(Protocol.HashLength);
-        if (size < 0 || sha256.Length != Protocol.HashLength) throw new ProtocolException("The sender's file offer was malformed.");
-        return new FileOffer(senderName, string.IsNullOrWhiteSpace(name) ? "received-file" : name, size, sha256);
     }
 }

@@ -1,5 +1,3 @@
-using System.Net.Sockets;
-
 namespace FileTransfer;
 
 internal sealed class MainForm : Form
@@ -10,7 +8,6 @@ internal sealed class MainForm : Form
     private readonly Label statusLabel = new() { Dock = DockStyle.Fill, Text = "Choose Send or Receive." };
     private readonly ProgressBar progressBar = new() { Dock = DockStyle.Fill };
     private CancellationTokenSource? cancellation;
-    private string lastHost = "";
 
     public MainForm()
     {
@@ -43,12 +40,8 @@ internal sealed class MainForm : Form
         using var dialog = new OpenFileDialog { Title = "Choose a file to send" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
-        var host = InputDialog.Show(this, "Send to", "Receiver's computer name or IP address:", lastHost);
-        if (string.IsNullOrEmpty(host)) return;
-        lastHost = host;
-
         var path = dialog.FileName;
-        await RunAsync((status, progress, ct) => Sender.SendAsync(host, path, status, progress, ct));
+        await RunAsync((status, progress, ct) => Sender.SendAsync(path, status, progress, ct));
     }
 
     private Task ReceiveAsync() =>
@@ -59,7 +52,8 @@ internal sealed class MainForm : Form
         Activate();
         var answer = MessageBox.Show(
             this,
-            $"{offer.SenderName} wants to send you {offer.FileName} ({FormatSize(offer.Size)}).\n\nAccept it?",
+            $"{offer.SenderName} wants to send you {offer.FileName} ({FormatSize(offer.Size)}).\n" +
+            $"By sound this takes about {Math.Ceiling(Protocol.EstimateTransfer(offer.Size).TotalMinutes)} min.\n\nAccept it?",
             "Incoming file",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
@@ -84,7 +78,7 @@ internal sealed class MainForm : Form
         {
             statusLabel.Text = "Cancelled.";
         }
-        catch (Exception ex) when (ex is IOException or SocketException or ProtocolException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or ProtocolException or UnauthorizedAccessException or NAudio.MmException)
         {
             statusLabel.Text = $"Failed: {ex.Message}";
         }
